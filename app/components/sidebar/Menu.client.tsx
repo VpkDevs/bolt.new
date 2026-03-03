@@ -38,6 +38,7 @@ export function Menu() {
   const [list, setList] = useState<ChatHistoryItem[]>([]);
   const [open, setOpen] = useState(false);
   const [dialogContent, setDialogContent] = useState<DialogContent>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadEntries = useCallback(() => {
     if (db) {
@@ -119,19 +120,41 @@ export function Menu() {
           </a>
         </div>
         <div className="text-bolt-elements-textPrimary font-medium pl-6 pr-5 my-2">Your Chats</div>
+        <div className="px-4 pb-2">
+          <input
+            type="text"
+            placeholder="Search chats..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full px-3 py-1.5 text-sm rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive"
+          />
+        </div>
         <div className="flex-1 overflow-scroll pl-4 pr-5 pb-5">
           {list.length === 0 && <div className="pl-2 text-bolt-elements-textTertiary">No previous conversations</div>}
           <DialogRoot open={dialogContent !== null}>
-            {binDates(list).map(({ category, items }) => (
-              <div key={category} className="mt-4 first:mt-0 space-y-1">
-                <div className="text-bolt-elements-textTertiary sticky top-0 z-1 bg-bolt-elements-background-depth-2 pl-2 pt-2 pb-1">
-                  {category}
+            {(() => {
+              const lowerQuery = searchQuery.toLowerCase();
+              const filtered = list.filter(
+                (item) => !searchQuery || item.description?.toLowerCase().includes(lowerQuery),
+              );
+
+              if (list.length > 0 && filtered.length === 0) {
+                return (
+                  <div className="pl-2 text-bolt-elements-textTertiary">No chats match your search</div>
+                );
+              }
+
+              return binDates(filtered).map(({ category, items }) => (
+                <div key={category} className="mt-4 first:mt-0 space-y-1">
+                  <div className="text-bolt-elements-textTertiary sticky top-0 z-1 bg-bolt-elements-background-depth-2 pl-2 pt-2 pb-1">
+                    {category}
+                  </div>
+                  {items.map((item) => (
+                    <HistoryItem key={item.id} item={item} onDelete={() => setDialogContent({ type: 'delete', item })} />
+                  ))}
                 </div>
-                {items.map((item) => (
-                  <HistoryItem key={item.id} item={item} onDelete={() => setDialogContent({ type: 'delete', item })} />
-                ))}
-              </div>
-            ))}
+              ));
+            })()}
             <Dialog onBackdrop={closeDialog} onClose={closeDialog}>
               {dialogContent?.type === 'delete' && (
                 <>
