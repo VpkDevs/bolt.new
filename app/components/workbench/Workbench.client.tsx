@@ -14,6 +14,7 @@ import { workbenchStore, type WorkbenchViewType } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
 import { cubicEasingFn } from '~/utils/easings';
 import { renderLogger } from '~/utils/logger';
+import { createZipBlob, downloadBlob } from '~/utils/zipFiles';
 import { EditorPanel } from './EditorPanel';
 import { Preview } from './Preview';
 
@@ -66,6 +67,31 @@ export const Workbench = memo(({ chatStarted, isStreaming }: WorkspaceProps) => 
   const setSelectedView = (view: WorkbenchViewType) => {
     workbenchStore.currentView.set(view);
   };
+
+  const downloadProject = useCallback(() => {
+    const allFiles = workbenchStore.files.get();
+    const fileMap: Record<string, string> = {};
+
+    for (const [filePath, dirent] of Object.entries(allFiles)) {
+      if (dirent?.type === 'file' && !dirent.isBinary) {
+        fileMap[filePath] = dirent.content;
+      }
+    }
+
+    if (Object.keys(fileMap).length === 0) {
+      toast.error('No files to download');
+      return;
+    }
+
+    try {
+      const zip = createZipBlob(fileMap);
+      downloadBlob(zip, 'project.zip');
+      toast.success('Project downloaded successfully');
+    } catch (error) {
+      console.error('ZIP creation failed:', error);
+      toast.error('Failed to create ZIP archive');
+    }
+  }, []);
 
   useEffect(() => {
     if (hasPreview) {
@@ -132,6 +158,10 @@ export const Workbench = memo(({ chatStarted, isStreaming }: WorkspaceProps) => 
                     Toggle Terminal
                   </PanelHeaderButton>
                 )}
+                <PanelHeaderButton className="mr-1 text-sm" onClick={downloadProject}>
+                  <div className="i-ph:download-simple" />
+                  Download
+                </PanelHeaderButton>
                 <IconButton
                   icon="i-ph:x-circle"
                   className="-mr-1"
